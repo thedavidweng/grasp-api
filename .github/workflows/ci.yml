@@ -1,0 +1,44 @@
+name: CI
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gate:
+    name: Gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install tools
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+
+      - name: Install dependencies
+        run: mise run install
+
+      - name: Agent entrypoint
+        run: ./scripts/check-agent-entrypoint.sh .
+
+      - name: Conventions
+        run: ./scripts/check-conventions.sh .
+
+      - name: Validate OpenAPI
+        run: |
+          export PATH="$PWD/.venv/bin:$PATH"
+          python3 ./scripts/validate-openapi.py

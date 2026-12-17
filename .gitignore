@@ -1,0 +1,14 @@
+.DS_Store
+.scratch/
+.claude/skills
+AGENTS.local.md
+*.local.md
+coverage.out
+.env
+.env.*
+!.env.example
+dist/
+build/
+node_modules/
+.venv/
+__pycache__/

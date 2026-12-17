@@ -1,0 +1,21 @@
+[tools]
+hk = "2.11.0"
+python = "3.15.3"
+uv = "0.13.13"
+
+[env]
+_.python.venv = { path = ".venv", create = true, uv_create_args = ["--seed"] }
+
+[tasks.install]
+description = "Install Python validation dependencies"
+run = "uv pip install -r requirements.txt"
+
+[tasks.gate]
+description = "Run repository checks"
+depends = ["install"]
+run = """
+export PATH="$PWD/.venv/bin:$PATH"
+./scripts/check-agent-entrypoint.sh .
+./scripts/check-conventions.sh .
+python3 ./scripts/validate-openapi.py
+"""
