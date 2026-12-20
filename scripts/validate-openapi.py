@@ -145,11 +145,11 @@ def validate_openapi(document, errors):
             continue
         for key, operation in path_item.items():
             if key not in METHODS:
-                if key not in {"servers", "parameters", "summary", "description", "$ref"}:
+                if isinstance(key, str) and key.lower() in METHODS:
+                    errors.append(f"HTTP method must be lowercase: {path}:{key}")
+                elif key not in {"servers", "parameters", "summary", "description", "$ref"}:
                     errors.append(f"invalid path-item member {path}:{key}")
                 continue
-            if key != key.lower():
-                errors.append(f"HTTP method must be lowercase: {path}:{key}")
             operation_count += 1
             if not isinstance(operation, dict):
                 errors.append(f"operation must be a mapping: {path}:{key}")
