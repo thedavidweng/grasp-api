@@ -12,7 +12,7 @@ tailscale status --json   # machine-readable, includes tags and TailscaleIPs
 tailscale ping <device>   # verify reachability before SSH/rsync/docker context work
 ```
 
-- Device details (roles, what runs where) live in the private `../infra` repo (server Docker Compose stacks) and `../dotfiles` repo (workstation setup). Clone on demand per `docs/repos.md` if they are absent locally.
+- Device details (roles, what runs where) live in the private `../infra` repo (server Docker Compose stacks) and `../dotfiles` repo (workstation setup). Clone on demand per `docs/repos.md` in `thedavidweng/home` if they are absent locally.
 - Servers are reachable by their tailnet hostname directly (e.g. `ssh <device>`) when the local tailnet is up.
 
 ## Secrets (Bitwarden Secrets Manager, `bws`)
