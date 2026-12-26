@@ -187,9 +187,46 @@ def _ref_parts(ref):
     return [part.replace("~1", "/").replace("~0", "~") for part in ref[2:].split("/")]
 
 
+SCHEMA_LOCATION_PARTS = {
+    "schema",
+    "properties",
+    "items",
+    "additionalProperties",
+    "additionalItems",
+    "contains",
+    "patternProperties",
+    "dependentSchemas",
+    "allOf",
+    "anyOf",
+    "oneOf",
+    "not",
+    "if",
+    "then",
+    "else",
+    "prefixItems",
+    "unevaluatedItems",
+    "unevaluatedProperties",
+}
+
+
+def _is_known_schema_location(parts):
+    if len(parts) >= 2 and parts[0] == "components" and parts[1] == "schemas":
+        return True
+    for part in parts:
+        if part.startswith("x-"):
+            return False
+        if part in SCHEMA_LOCATION_PARTS:
+            return True
+    return False
+
+
 def _is_response_ref(ref):
     parts = _ref_parts(ref)
-    return len(parts) >= 2 and parts[-2] == "responses"
+    if not parts or _is_known_schema_location(parts):
+        return False
+    in_responses_map = len(parts) >= 2 and parts[-2] == "responses"
+    in_extension = any(part.startswith("x-") for part in parts)
+    return in_responses_map or in_extension
 
 
 def _resolve_response_target(document, ref):

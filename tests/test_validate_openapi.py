@@ -176,6 +176,13 @@ class ValidateOpenapiTest(unittest.TestCase):
         document["paths"][source_path]["get"]["responses"]["200"] = {"$ref": ref}
         self.assertEqual([], validation_errors(document))
 
+    def test_response_ref_accepts_response_stored_in_extension(self):
+        document = valid_document()
+        document["x-shared-response"] = {"description": "Shared response."}
+        path = filler_paths(document)[0]
+        document["paths"][path]["get"]["responses"]["200"] = {"$ref": "#/x-shared-response"}
+        self.assertEqual([], validation_errors(document))
+
     def test_response_ref_cycle_is_diagnostic(self):
         document = valid_document()
         document["components"]["responses"] = {
