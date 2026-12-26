@@ -181,16 +181,38 @@ def _validate_components(document, errors):
     return components
 
 
+def _resolve_response_target(document, ref):
+    seen_refs = {ref}
+    target = _resolve_ref_target(document, ref)
+    while isinstance(target, dict) and isinstance(target.get("$ref"), str):
+        target_ref = target["$ref"]
+        if target_ref in seen_refs:
+            return None
+        seen_refs.add(target_ref)
+        target = _resolve_ref_target(document, target_ref)
+    return target
+
+
+def _is_response_object(value):
+    if not isinstance(value, dict):
+        return False
+    return all(
+        isinstance(key, str) and (key in {"description", "headers", "content", "links"} or key.startswith("x-"))
+        for key in value
+    )
+
+
 def _response_has_description(document, response):
     if not isinstance(response, dict):
         return False
-    if response.get("description"):
-        return True
+    has_description = bool(response.get("description"))
     ref = response.get("$ref")
     if not isinstance(ref, str):
+        return has_description
+    target = _resolve_response_target(document, ref)
+    if not _is_response_object(target):
         return False
-    target = _resolve_ref_target(document, ref)
-    return isinstance(target, dict) and bool(target.get("description"))
+    return has_description or bool(target.get("description"))
 
 
 def _validate_paths_and_operations(document, paths, errors):

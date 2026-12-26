@@ -126,6 +126,40 @@ class ValidateOpenapiTest(unittest.TestCase):
         document["paths"][path]["get"]["responses"]["200"] = {"$ref": "#/components/responses/Empty"}
         self.assertIn(f"response must have a description: GET {path} 200", validation_errors(document))
 
+    def test_response_ref_rejects_non_response_target_with_description(self):
+        document = valid_document()
+        document["info"]["description"] = "API overview."
+        path = filler_paths(document)[0]
+        document["paths"][path]["get"]["responses"]["200"] = {"$ref": "#/info"}
+        self.assertIn(f"response must have a description: GET {path} 200", validation_errors(document))
+
+    def test_response_ref_rejects_non_response_target_with_sibling_description(self):
+        document = valid_document()
+        document["info"]["description"] = "API overview."
+        path = filler_paths(document)[0]
+        document["paths"][path]["get"]["responses"]["200"] = {"$ref": "#/info", "description": "Sibling response."}
+        self.assertIn(f"response must have a description: GET {path} 200", validation_errors(document))
+
+    def test_response_ref_follows_reference_chains(self):
+        document = valid_document()
+        document["components"]["responses"] = {
+            "Alias": {"$ref": "#/components/responses/Described"},
+            "Described": {"description": "Referenced response."},
+        }
+        path = filler_paths(document)[0]
+        document["paths"][path]["get"]["responses"]["200"] = {"$ref": "#/components/responses/Alias"}
+        self.assertEqual([], validation_errors(document))
+
+    def test_response_ref_cycle_is_diagnostic(self):
+        document = valid_document()
+        document["components"]["responses"] = {
+            "First": {"$ref": "#/components/responses/Second"},
+            "Second": {"$ref": "#/components/responses/First"},
+        }
+        path = filler_paths(document)[0]
+        document["paths"][path]["get"]["responses"]["200"] = {"$ref": "#/components/responses/First"}
+        self.assertIn(f"response must have a description: GET {path} 200", validation_errors(document))
+
 
 class PrivacyScanTest(unittest.TestCase):
     def scan(self, root):
