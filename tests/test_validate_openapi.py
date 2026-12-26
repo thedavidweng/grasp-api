@@ -150,6 +150,32 @@ class ValidateOpenapiTest(unittest.TestCase):
         document["paths"][path]["get"]["responses"]["200"] = {"$ref": "#/components/responses/Alias"}
         self.assertEqual([], validation_errors(document))
 
+    def test_response_ref_uses_alias_description(self):
+        document = valid_document()
+        document["components"]["responses"] = {
+            "Alias": {"$ref": "#/components/responses/Base", "description": "Alias response."},
+            "Base": {"description": ""},
+        }
+        path = filler_paths(document)[0]
+        document["paths"][path]["get"]["responses"]["200"] = {"$ref": "#/components/responses/Alias"}
+        self.assertEqual([], validation_errors(document))
+
+    def test_response_ref_rejects_schema_target_in_chain(self):
+        document = valid_document()
+        document["components"]["responses"] = {"Alias": {"$ref": "#/components/schemas/Annotation"}}
+        document["components"]["schemas"]["Annotation"] = {"description": "Schema annotation."}
+        path = filler_paths(document)[0]
+        document["paths"][path]["get"]["responses"]["200"] = {"$ref": "#/components/responses/Alias"}
+        self.assertIn(f"response must have a description: GET {path} 200", validation_errors(document))
+
+    def test_response_ref_accepts_inline_response_position(self):
+        document = valid_document()
+        source_path, target_path = filler_paths(document)[:2]
+        escaped_path = target_path.replace("~", "~0").replace("/", "~1")
+        ref = f"#/paths/{escaped_path}/get/responses/200"
+        document["paths"][source_path]["get"]["responses"]["200"] = {"$ref": ref}
+        self.assertEqual([], validation_errors(document))
+
     def test_response_ref_cycle_is_diagnostic(self):
         document = valid_document()
         document["components"]["responses"] = {

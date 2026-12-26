@@ -181,16 +181,35 @@ def _validate_components(document, errors):
     return components
 
 
+def _ref_parts(ref):
+    if not ref.startswith("#/"):
+        return []
+    return [part.replace("~1", "/").replace("~0", "~") for part in ref[2:].split("/")]
+
+
+def _is_response_ref(ref):
+    parts = _ref_parts(ref)
+    return len(parts) >= 2 and parts[-2] == "responses"
+
+
 def _resolve_response_target(document, ref):
-    seen_refs = {ref}
-    target = _resolve_ref_target(document, ref)
-    while isinstance(target, dict) and isinstance(target.get("$ref"), str):
-        target_ref = target["$ref"]
-        if target_ref in seen_refs:
-            return None
-        seen_refs.add(target_ref)
-        target = _resolve_ref_target(document, target_ref)
-    return target
+    seen_refs = set()
+    current_ref = ref
+    description = None
+    while current_ref not in seen_refs:
+        seen_refs.add(current_ref)
+        if not _is_response_ref(current_ref):
+            return None, None
+        target = _resolve_ref_target(document, current_ref)
+        if not isinstance(target, dict):
+            return None, None
+        if description is None and target.get("description"):
+            description = target["description"]
+        target_ref = target.get("$ref")
+        if not isinstance(target_ref, str):
+            return target, description
+        current_ref = target_ref
+    return None, None
 
 
 def _is_response_object(value):
@@ -209,10 +228,10 @@ def _response_has_description(document, response):
     ref = response.get("$ref")
     if not isinstance(ref, str):
         return has_description
-    target = _resolve_response_target(document, ref)
+    target, target_description = _resolve_response_target(document, ref)
     if not _is_response_object(target):
         return False
-    return has_description or bool(target.get("description"))
+    return has_description or bool(target_description)
 
 
 def _validate_paths_and_operations(document, paths, errors):
