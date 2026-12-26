@@ -187,51 +187,171 @@ def _ref_parts(ref):
     return [part.replace("~1", "/").replace("~0", "~") for part in ref[2:].split("/")]
 
 
-USER_DEFINED_KEY_PARTS = {
-    "callbacks",
-    "content",
-    "encoding",
-    "examples",
-    "headers",
-    "links",
-    "mapping",
-    "parameters",
-    "pathItems",
-    "properties",
-    "requestBodies",
-    "responses",
-    "schemas",
-    "scopes",
-    "securitySchemes",
-    "variables",
-    "webhooks",
+OBJECT_FIELDS = {
+    "openapi": {
+        "info": "info",
+        "servers": "server_list",
+        "paths": "paths",
+        "webhooks": "webhooks_map",
+        "components": "components",
+        "security": "security_list",
+        "tags": "tag_list",
+        "externalDocs": "external_docs",
+    },
+    "info": {"contact": "contact", "license": "license"},
+    "contact": {},
+    "license": {},
+    "server": {"variables": "server_variable_map"},
+    "server_variable": {},
+    "external_docs": {},
+    "tag": {},
+    "path_item": {
+        "get": "operation",
+        "put": "operation",
+        "post": "operation",
+        "delete": "operation",
+        "options": "operation",
+        "head": "operation",
+        "patch": "operation",
+        "trace": "operation",
+        "servers": "server_list",
+        "parameters": "parameter_list",
+    },
+    "operation": {
+        "externalDocs": "external_docs",
+        "parameters": "parameter_list",
+        "requestBody": "request_body",
+        "responses": "responses",
+        "callbacks": "callback_map",
+        "security": "security_list",
+        "servers": "server_list",
+    },
+    "components": {
+        "schemas": "schema_map",
+        "responses": "response_map",
+        "parameters": "parameter_map",
+        "examples": "example_map",
+        "requestBodies": "request_body_map",
+        "headers": "header_map",
+        "securitySchemes": "security_scheme_map",
+        "links": "link_map",
+        "callbacks": "callback_component_map",
+        "pathItems": "path_item_map",
+    },
+    "parameter": {"schema": "schema", "examples": "example_map", "content": "media_type_map"},
+    "header": {"schema": "schema", "examples": "example_map", "content": "media_type_map"},
+    "request_body": {"content": "media_type_map"},
+    "media_type": {"schema": "schema", "examples": "example_map", "encoding": "encoding_map"},
+    "encoding": {"headers": "header_map"},
+    "response": {"headers": "header_map", "content": "media_type_map", "links": "link_map"},
+    "example": {},
+    "link": {"parameters": "link_parameter_map", "server": "server"},
+    "security_scheme": {"flows": "oauth_flows"},
+    "oauth_flows": {
+        "implicit": "oauth_flow",
+        "password": "oauth_flow",
+        "clientCredentials": "oauth_flow",
+        "authorizationCode": "oauth_flow",
+    },
+    "oauth_flow": {"scopes": "scope_map"},
+    "discriminator": {"mapping": "scalar_map"},
+    "xml": {},
+    "schema": {
+        "$defs": "schema_map",
+        "properties": "schema_map",
+        "patternProperties": "schema_map",
+        "dependentSchemas": "schema_map",
+        "items": "schema",
+        "prefixItems": "schema_list",
+        "contains": "schema",
+        "additionalProperties": "schema",
+        "unevaluatedItems": "schema",
+        "unevaluatedProperties": "schema",
+        "propertyNames": "schema",
+        "if": "schema",
+        "then": "schema",
+        "else": "schema",
+        "not": "schema",
+        "allOf": "schema_list",
+        "anyOf": "schema_list",
+        "oneOf": "schema_list",
+        "contentSchema": "schema",
+        "discriminator": "discriminator",
+        "xml": "xml",
+        "externalDocs": "external_docs",
+    },
+}
+
+MAP_VALUES = {
+    "webhooks_map": "path_item",
+    "server_variable_map": "server_variable",
+    "schema_map": "schema",
+    "response_map": "response",
+    "parameter_map": "parameter",
+    "example_map": "example",
+    "request_body_map": "request_body",
+    "header_map": "header",
+    "security_scheme_map": "security_scheme",
+    "link_map": "link",
+    "callback_component_map": "callback",
+    "path_item_map": "path_item",
+    "callback_map": "callback",
+    "media_type_map": "media_type",
+    "encoding_map": "encoding",
+    "link_parameter_map": "other",
+    "scalar_map": "other",
+    "scope_map": "other",
+}
+
+LIST_VALUES = {
+    "server_list": "server",
+    "parameter_list": "parameter",
+    "security_list": "other",
+    "tag_list": "tag",
+    "schema_list": "schema",
 }
 
 
-def _is_extension_part(parts, index):
-    if not parts[index].startswith("x-"):
-        return False
-    return index == 0 or parts[index - 1] not in USER_DEFINED_KEY_PARTS
+def _advance_ref_context(context, part):
+    if context in {"extension", "other"}:
+        return context
+    if context in MAP_VALUES:
+        return MAP_VALUES[context]
+    if context in LIST_VALUES:
+        return LIST_VALUES[context]
+    if context == "paths":
+        if part.startswith("/"):
+            return "path_item"
+        if part.startswith("x-"):
+            return "extension"
+        return "other"
+    if context == "responses":
+        if part.startswith("x-"):
+            return "extension"
+        return "response"
+    if context == "callback":
+        if part.startswith("x-"):
+            return "extension"
+        return "path_item"
+    fields = OBJECT_FIELDS.get(context)
+    if fields is None:
+        return "other"
+    if part in fields:
+        return fields[part]
+    if part.startswith("x-"):
+        return "extension"
+    return "other"
 
 
-def _is_known_schema_location(parts):
-    if len(parts) >= 2 and parts[0] == "components" and parts[1] == "schemas":
-        return True
-    for index, part in enumerate(parts):
-        if _is_extension_part(parts, index):
-            return False
-        if part == "schema" and (index == 0 or parts[index - 1] not in USER_DEFINED_KEY_PARTS):
-            return True
-    return False
+def _ref_context(ref):
+    context = "openapi"
+    for part in _ref_parts(ref):
+        context = _advance_ref_context(context, part)
+    return context
 
 
 def _is_response_ref(ref):
-    parts = _ref_parts(ref)
-    if not parts or _is_known_schema_location(parts):
-        return False
-    in_responses_map = len(parts) >= 2 and parts[-2] == "responses"
-    in_extension = any(_is_extension_part(parts, index) for index in range(len(parts)))
-    return in_responses_map or in_extension
+    return _ref_context(ref) in {"response", "extension"}
 
 
 def _resolve_response_target(document, ref):

@@ -200,6 +200,31 @@ class ValidateOpenapiTest(unittest.TestCase):
         document["paths"][path]["get"]["responses"]["200"] = {"$ref": "#/components/responses/Alias"}
         self.assertIn(f"response must have a description: GET {path} 200", validation_errors(document))
 
+    def test_response_ref_rejects_parameter_schema_in_component_named_responses(self):
+        document = valid_document()
+        document["components"]["parameters"] = {"responses": {"schema": {"description": "Query filter."}}}
+        path = filler_paths(document)[0]
+        document["paths"][path]["get"]["responses"]["200"] = {"$ref": "#/components/parameters/responses/schema"}
+        self.assertIn(f"response must have a description: GET {path} 200", validation_errors(document))
+
+    def test_response_ref_rejects_response_map_embedded_in_example_payload(self):
+        document = valid_document()
+        document["components"]["examples"] = {
+            "Payload": {"value": {"responses": {"200": {"description": "Example payload."}}}},
+        }
+        path = filler_paths(document)[0]
+        document["paths"][path]["get"]["responses"]["200"] = {"$ref": "#/components/examples/Payload/value/responses/200"}
+        self.assertIn(f"response must have a description: GET {path} 200", validation_errors(document))
+
+    def test_response_ref_accepts_extension_on_component_named_headers(self):
+        document = valid_document()
+        document["components"]["responses"] = {
+            "headers": {"x-shared-response": {"description": "Shared response."}},
+        }
+        path = filler_paths(document)[0]
+        document["paths"][path]["get"]["responses"]["200"] = {"$ref": "#/components/responses/headers/x-shared-response"}
+        self.assertEqual([], validation_errors(document))
+
     def test_response_ref_cycle_is_diagnostic(self):
         document = valid_document()
         document["components"]["responses"] = {
