@@ -187,35 +187,40 @@ def _ref_parts(ref):
     return [part.replace("~1", "/").replace("~0", "~") for part in ref[2:].split("/")]
 
 
-SCHEMA_LOCATION_PARTS = {
-    "schema",
+USER_DEFINED_KEY_PARTS = {
+    "callbacks",
+    "content",
+    "encoding",
+    "examples",
+    "headers",
+    "links",
+    "mapping",
+    "parameters",
+    "pathItems",
     "properties",
-    "items",
-    "additionalProperties",
-    "additionalItems",
-    "contains",
-    "patternProperties",
-    "dependentSchemas",
-    "allOf",
-    "anyOf",
-    "oneOf",
-    "not",
-    "if",
-    "then",
-    "else",
-    "prefixItems",
-    "unevaluatedItems",
-    "unevaluatedProperties",
+    "requestBodies",
+    "responses",
+    "schemas",
+    "scopes",
+    "securitySchemes",
+    "variables",
+    "webhooks",
 }
+
+
+def _is_extension_part(parts, index):
+    if not parts[index].startswith("x-"):
+        return False
+    return index == 0 or parts[index - 1] not in USER_DEFINED_KEY_PARTS
 
 
 def _is_known_schema_location(parts):
     if len(parts) >= 2 and parts[0] == "components" and parts[1] == "schemas":
         return True
-    for part in parts:
-        if part.startswith("x-"):
+    for index, part in enumerate(parts):
+        if _is_extension_part(parts, index):
             return False
-        if part in SCHEMA_LOCATION_PARTS:
+        if part == "schema" and (index == 0 or parts[index - 1] not in USER_DEFINED_KEY_PARTS):
             return True
     return False
 
@@ -225,7 +230,7 @@ def _is_response_ref(ref):
     if not parts or _is_known_schema_location(parts):
         return False
     in_responses_map = len(parts) >= 2 and parts[-2] == "responses"
-    in_extension = any(part.startswith("x-") for part in parts)
+    in_extension = any(_is_extension_part(parts, index) for index in range(len(parts)))
     return in_responses_map or in_extension
 
 

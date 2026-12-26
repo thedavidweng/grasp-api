@@ -183,6 +183,23 @@ class ValidateOpenapiTest(unittest.TestCase):
         document["paths"][path]["get"]["responses"]["200"] = {"$ref": "#/x-shared-response"}
         self.assertEqual([], validation_errors(document))
 
+    def test_response_ref_accepts_reusable_response_named_items(self):
+        document = valid_document()
+        document["components"]["responses"] = {"items": {"description": "List of items."}}
+        path = filler_paths(document)[0]
+        document["paths"][path]["get"]["responses"]["200"] = {"$ref": "#/components/responses/items"}
+        self.assertEqual([], validation_errors(document))
+
+    def test_response_ref_rejects_parameter_schema_behind_extension_like_name(self):
+        document = valid_document()
+        document["components"]["responses"] = {
+            "Alias": {"$ref": "#/components/parameters/x-filter/schema", "description": "Alias response."},
+        }
+        document["components"]["parameters"] = {"x-filter": {"schema": {}}}
+        path = filler_paths(document)[0]
+        document["paths"][path]["get"]["responses"]["200"] = {"$ref": "#/components/responses/Alias"}
+        self.assertIn(f"response must have a description: GET {path} 200", validation_errors(document))
+
     def test_response_ref_cycle_is_diagnostic(self):
         document = valid_document()
         document["components"]["responses"] = {
